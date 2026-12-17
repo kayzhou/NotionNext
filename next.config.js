@@ -131,7 +131,8 @@ const preBuild = (function () {
 })()
 
 function isVersionedPageBlockCacheKey(key) {
-  return /^page_block_.+_\d{10,}$/.test(String(key || ''))
+  const unscopedKey = String(key || '').replace(/^(?:0|[a-f0-9-]{36}):/i, '')
+  return /^page_block_.+_\d{10,}$/.test(unscopedKey)
 }
 
 function pruneTransientNotionDataCache(dataDir) {
@@ -254,12 +255,42 @@ const nextConfig = {
   redirects: process.env.EXPORT
     ? undefined
     : () => {
+      const rawDir = process.cwd()
+      const siteMode = String(process.env.NEXT_PUBLIC_SITE_MODE || '').toLowerCase()
+      const legacyRedirectsPath = path.join(rawDir, 'data', 'seo-legacy-redirects.json')
+      let seoLegacyRedirects = []
+      if (siteMode === 'seo' && fs.existsSync(legacyRedirectsPath)) {
+        try {
+          const parsed = JSON.parse(fs.readFileSync(legacyRedirectsPath, 'utf8'))
+          seoLegacyRedirects = (parsed.rules || [])
+            .filter(r => r?.source && r?.destination && /^\/[^\s*?:]+/.test(r.source))
+            .map(r => ({
+              source: r.source,
+              destination: r.destination,
+              permanent: true
+            }))
+        } catch {
+          seoLegacyRedirects = []
+        }
+      }
+      const starterLegacyRedirects =
+        siteMode === 'starter'
+          ? [
+              { source: '/project-center', destination: '/', permanent: true },
+              { source: '/project-center/:path*', destination: '/', permanent: true },
+              { source: '/offers/:path*', destination: '/#shelf', permanent: true },
+              { source: '/startup-assistant', destination: '/#sandbox', permanent: true },
+              { source: '/startup-assistant/:path*', destination: '/#sandbox', permanent: true }
+            ]
+          : []
       return [
         {
           source: '/feed',
           destination: '/rss/feed.xml',
           permanent: true
-        }
+        },
+        ...seoLegacyRedirects,
+        ...starterLegacyRedirects
       ]
     },
   // 重写url
@@ -403,6 +434,14 @@ const nextConfig = {
       ]
     },
   webpack: (config, { dev, isServer }) => {
+    config.ignoreWarnings = [
+      ...(config.ignoreWarnings || []),
+      {
+        module: /[\\/]next[\\/]dist[\\/]esm[\\/]client[\\/]components[\\/]navigation\.js$/,
+        message: /useContext.*not exported from ['"]react['"]/i
+      }
+    ]
+
     // 动态主题：添加 resolve.alias 配置，将动态路径映射到实际路径
     config.resolve.alias['@'] = path.resolve(__dirname)
     config.resolve.alias['lodash.throttle'] = path.resolve(

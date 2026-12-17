@@ -8,12 +8,20 @@ const makeMessage = (role, text) => ({
 })
 
 export default function DocsChat() {
-  const api = siteConfig('DOCS_CHAT_API')
-  const title = siteConfig('DOCS_CHAT_TITLE', 'AI 助手')
-  const welcome = siteConfig(
-    'DOCS_CHAT_WELCOME',
-    '你好，我是这个站点的 AI 助手。你可以问我站点内容相关问题。'
-  )
+  const aiChatApi = siteConfig('AI_CHAT_API')
+  const api = aiChatApi || siteConfig('DOCS_CHAT_API')
+  const title = aiChatApi
+    ? siteConfig('AI_CHAT_TITLE', 'AI 助手')
+    : siteConfig('DOCS_CHAT_TITLE', 'AI 助手')
+  const welcome = aiChatApi
+    ? siteConfig(
+        'AI_CHAT_WELCOME',
+        '你好，我是这个站点的 AI 助手。你可以问我站点内容相关问题。'
+      )
+    : siteConfig(
+        'DOCS_CHAT_WELCOME',
+        '你好，我是这个站点的 AI 助手。你可以问我站点内容相关问题。'
+      )
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
@@ -109,8 +117,8 @@ export default function DocsChat() {
       <style jsx>{`
         .docs-chat {
           position: fixed;
-          right: 18px;
-          bottom: 18px;
+          right: calc(18px + env(safe-area-inset-right, 0px));
+          bottom: calc(18px + env(safe-area-inset-bottom, 0px));
           z-index: 50;
           font-size: 14px;
         }
@@ -127,7 +135,7 @@ export default function DocsChat() {
           display: flex;
           flex-direction: column;
           width: min(380px, calc(100vw - 28px));
-          height: min(560px, calc(100vh - 92px));
+          height: min(560px, calc(100vh - 92px - env(safe-area-inset-bottom, 0px)));
           margin-bottom: 12px;
           overflow: hidden;
           border: 1px solid rgba(148, 163, 184, 0.24);
